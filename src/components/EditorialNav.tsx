@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowUpRight, RotateCcw, X } from 'lucide-react';
+import { ArrowUpRight, RotateCcw } from 'lucide-react';
 import { NAVIGATION_CHAPTERS, PROFILE_INFO } from '../data/portfolioData';
+import { MagneticControl } from './MagneticControl';
 
 interface EditorialNavProps {
   activeSection: string;
@@ -22,6 +23,7 @@ export function EditorialNav({
 }: EditorialNavProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [hoveredIndex, setHoveredIndex] = useState<number>(0);
+  const [cursorTilt, setCursorTilt] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -84,16 +86,16 @@ export function EditorialNav({
         Skip to Selected Work
       </a>
 
+      {/* Minimal Persistent Header */}
       <header className="fixed top-0 inset-x-0 z-40 pointer-events-none">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-8 lg:px-12 py-4 flex items-center justify-between gap-4">
-          {/* Zone 1: Minimal Brand Mark */}
           <a
             href="#index"
             onClick={(e) => {
               e.preventDefault();
               navigateToSection('index');
             }}
-            className="pointer-events-auto inline-flex items-center gap-2.5 bg-[#08090D]/85 backdrop-blur-md border border-white/10 px-3.5 py-2 text-[#F0F2F8] hover:border-white/30 transition-colors whitespace-nowrap shrink-0 min-h-[42px]"
+            className="pointer-events-auto group inline-flex items-center gap-2.5 bg-[#08090D]/85 backdrop-blur-md border border-white/10 hover:border-[#367BFF]/60 px-3.5 py-2 text-[#F0F2F8] transition-colors whitespace-nowrap shrink-0 min-h-[42px]"
             aria-label="BYTEPROWLER Home"
           >
             <svg
@@ -102,18 +104,22 @@ export function EditorialNav({
               viewBox="0 0 18 14"
               fill="none"
               aria-hidden="true"
-              className="shrink-0"
+              className="shrink-0 transition-transform duration-300 group-hover:scale-110"
             >
               <path d="M1 7V13H6" stroke="currentColor" strokeWidth="1.6" />
               <path d="M17 7V1H12" stroke="currentColor" strokeWidth="1.6" />
               <circle cx="9" cy="7" r="1.7" fill="#367BFF" />
             </svg>
-            <span className="font-display text-sm font-bold tracking-[0.14em] uppercase">
-              {PROFILE_INFO.alias}
+            <span className="font-display text-sm font-bold tracking-[0.14em] uppercase bp-roll-link">
+              <span className="bp-roll-inner">
+                <span className="block">{PROFILE_INFO.alias}</span>
+                <span className="block text-[#367BFF]" aria-hidden="true">
+                  {PROFILE_INFO.katakana}
+                </span>
+              </span>
             </span>
           </a>
 
-          {/* Zone 2: Quiet Active Section Indicator */}
           <div
             aria-live="polite"
             className="pointer-events-auto hidden md:flex items-center gap-3 bg-[#08090D]/85 backdrop-blur-md border border-white/10 px-4 py-2 text-xs text-[#C5CAD6] whitespace-nowrap shrink-0 min-h-[42px]"
@@ -127,26 +133,43 @@ export function EditorialNav({
             </span>
           </div>
 
-          {/* Zone 3: Distinctive Animated INDEX / MENU Trigger */}
-          <button
-            ref={triggerRef}
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-expanded={menuOpen}
-            aria-controls="editorial-index-overlay"
-            aria-label="Open navigation index"
-            className="pointer-events-auto group inline-flex items-center gap-3 bg-[#08090D]/90 backdrop-blur-md border border-white/15 hover:border-[#367BFF] px-4 py-2 text-[#F0F2F8] transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
-          >
-            <span className="font-mono-tech text-xs tracking-[0.16em] uppercase">Index</span>
-            <span className="flex flex-col gap-1 w-4" aria-hidden="true">
-              <span className="h-[1.5px] w-4 bg-[#F0F2F8] transition-transform duration-200 group-hover:translate-x-0.5" />
-              <span className="h-[1.5px] w-2.5 self-end bg-[#367BFF] transition-all duration-200 group-hover:w-4" />
-            </span>
-          </button>
+          <MagneticControl reducedMotion={reducedMotion} strength={0.18} className="pointer-events-auto">
+            <button
+              ref={triggerRef}
+              type="button"
+              onClick={() => setMenuOpen((prev) => !prev)}
+              aria-expanded={menuOpen}
+              aria-controls="editorial-index-overlay"
+              aria-label={menuOpen ? 'Close navigation index' : 'Open navigation index'}
+              className="group inline-flex items-center gap-3 bg-[#08090D]/90 backdrop-blur-md border border-white/15 hover:border-[#367BFF] px-4 py-2 text-[#F0F2F8] transition-colors cursor-pointer whitespace-nowrap shrink-0 min-h-[42px]"
+            >
+              <span className="font-mono-tech text-xs tracking-[0.16em] uppercase">
+                {menuOpen ? 'Close' : 'Index'}
+              </span>
+              {/* Animated Menu Trigger Morphing Crosshair Lines */}
+              <span className="relative w-4 h-3.5 flex flex-col justify-between" aria-hidden="true">
+                <span
+                  className={`h-[1.5px] w-4 bg-[#F0F2F8] transition-transform duration-300 origin-center ${
+                    menuOpen ? 'translate-y-[6px] rotate-45' : 'group-hover:translate-x-0.5'
+                  }`}
+                />
+                <span
+                  className={`h-[1.5px] bg-[#367BFF] transition-all duration-300 ${
+                    menuOpen ? 'opacity-0 scale-x-0' : 'w-2.5 self-end group-hover:w-4'
+                  }`}
+                />
+                <span
+                  className={`h-[1.5px] w-4 bg-[#F0F2F8] transition-transform duration-300 origin-center ${
+                    menuOpen ? '-translate-y-[6px] -rotate-45' : ''
+                  }`}
+                />
+              </span>
+            </button>
+          </MagneticControl>
         </div>
       </header>
 
-      {/* Full-Screen Editorial Navigation Overlay */}
+      {/* Art-Directed Full-Screen Exhibition Navigation Composition */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
@@ -157,18 +180,24 @@ export function EditorialNav({
             initial={reducedMotion ? { opacity: 1 } : { opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
             animate={reducedMotion ? { opacity: 1 } : { opacity: 1, clipPath: 'inset(0 0 0% 0)' }}
             exit={reducedMotion ? { opacity: 0 } : { opacity: 0, clipPath: 'inset(0 0 100% 0)' }}
-            transition={{ duration: 0.48, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            onPointerMove={(e) => {
+              if (reducedMotion || e.pointerType === 'touch') return;
+              const rx = (e.clientX / window.innerWidth - 0.5) * 14;
+              const ry = (e.clientY / window.innerHeight - 0.5) * 14;
+              setCursorTilt({ x: rx, y: ry });
+            }}
             className="fixed inset-0 z-50 bg-[#08090D] text-[#F0F2F8] editorial-grain overflow-y-auto"
           >
-            <div className="mx-auto max-w-[1440px] min-h-full px-4 sm:px-8 lg:px-12 py-6 flex flex-col justify-between gap-10">
+            <div className="mx-auto max-w-[1440px] min-h-full px-4 sm:px-8 lg:px-12 py-6 flex flex-col justify-between gap-8">
               {/* Overlay Header */}
               <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-5">
                 <div className="flex items-baseline gap-4">
                   <span className="font-display text-base font-bold tracking-[0.14em] uppercase">
                     {PROFILE_INFO.alias}
                   </span>
-                  <span className="text-xs text-[#C5CAD6] hidden sm:inline">
-                    {PROFILE_INFO.katakana} · Exhibition Index
+                  <span className="text-xs font-mono-tech text-[#C5CAD6] hidden sm:inline">
+                    {PROFILE_INFO.katakana} · Interactive Exhibition Map
                   </span>
                 </div>
 
@@ -180,22 +209,37 @@ export function EditorialNav({
                     triggerRef.current?.focus();
                   }}
                   aria-label="Close navigation index"
-                  className="inline-flex items-center gap-2 border border-white/20 hover:border-[#367BFF] px-4 py-2 text-xs font-mono-tech uppercase tracking-[0.16em] text-[#F0F2F8] transition-colors cursor-pointer min-h-[44px]"
+                  className="inline-flex items-center gap-3 border border-white/20 hover:border-[#367BFF] px-4 py-2 text-xs font-mono-tech uppercase tracking-[0.16em] text-[#F0F2F8] transition-colors cursor-pointer min-h-[44px]"
                 >
                   <span>Close</span>
-                  <X className="w-4 h-4" aria-hidden="true" />
+                  <span className="text-[#367BFF]" aria-hidden="true">
+                    ESC
+                  </span>
                 </button>
               </div>
 
-              {/* Main Navigation Split: Oversized Typography + Live Preview Panel */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start my-auto">
+              {/* Staggered Masked Chapters + Live Pointer-Parallax Preview Stage */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center my-auto">
                 <nav aria-label="Primary chapters" className="lg:col-span-7">
                   <ul className="divide-y divide-white/10 border-t border-b border-white/10">
                     {NAVIGATION_CHAPTERS.map((chapter, idx) => {
                       const isActive = activeSection === chapter.id;
                       const isFocusedPreview = hoveredIndex === idx;
                       return (
-                        <li key={chapter.id}>
+                        <motion.li
+                          key={chapter.id}
+                          initial={
+                            reducedMotion
+                              ? false
+                              : { opacity: 0, clipPath: 'inset(100% 0 0 0)', y: 18 }
+                          }
+                          animate={{ opacity: 1, clipPath: 'inset(0% 0 0 0)', y: 0 }}
+                          transition={{
+                            duration: 0.45,
+                            delay: reducedMotion ? 0 : 0.1 + idx * 0.045,
+                            ease: [0.16, 1, 0.3, 1],
+                          }}
+                        >
                           <a
                             href={`#${chapter.id}`}
                             onMouseEnter={() => setHoveredIndex(idx)}
@@ -204,13 +248,21 @@ export function EditorialNav({
                               e.preventDefault();
                               navigateToSection(chapter.id);
                             }}
-                            className="group flex items-baseline justify-between gap-4 py-4 sm:py-5 transition-colors"
+                            className="group relative flex items-baseline justify-between gap-4 py-4 sm:py-5 transition-colors overflow-hidden"
                           >
-                            <div className="flex items-baseline gap-4 sm:gap-7">
+                            {/* Animated Background Wipe on Hover/Focus */}
+                            <span
+                              aria-hidden="true"
+                              className={`absolute inset-0 bg-[#101827]/70 -z-10 transition-transform duration-300 origin-left ${
+                                isFocusedPreview ? 'scale-x-100' : 'scale-x-0'
+                              }`}
+                            />
+
+                            <div className="flex items-baseline gap-4 sm:gap-7 px-2">
                               <span
-                                className={`font-mono-tech text-xs sm:text-sm transition-colors ${
+                                className={`font-mono-tech text-xs sm:text-sm transition-all duration-200 ${
                                   isActive || isFocusedPreview
-                                    ? 'text-[#367BFF]'
+                                    ? 'text-[#367BFF] scale-110'
                                     : 'text-[#C5CAD6]/60'
                                 }`}
                               >
@@ -218,15 +270,22 @@ export function EditorialNav({
                               </span>
                               <span
                                 className={`font-display text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight transition-transform duration-200 ${
-                                  isFocusedPreview ? 'translate-x-2 text-[#F0F2F8]' : 'text-[#C5CAD6]'
+                                  isFocusedPreview
+                                    ? 'translate-x-3 text-[#F0F2F8]'
+                                    : 'text-[#C5CAD6]'
                                 }`}
                               >
                                 {chapter.label}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-3 shrink-0">
-                              <span className="hidden sm:inline text-xs text-[#C5CAD6]/70">
+                            <div className="flex items-center gap-3 shrink-0 pr-2">
+                              {isActive && (
+                                <span className="font-mono-tech text-[11px] text-[#367BFF] hidden md:inline">
+                                  Current
+                                </span>
+                              )}
+                              <span className="hidden sm:inline text-xs text-[#C5CAD6]/75">
                                 {chapter.japaneseLabel}
                               </span>
                               <ArrowUpRight
@@ -239,27 +298,46 @@ export function EditorialNav({
                               />
                             </div>
                           </a>
-                        </li>
+                        </motion.li>
                       );
                     })}
                   </ul>
                 </nav>
 
-                {/* Live Chapter Preview Plate */}
-                <aside className="lg:col-span-5 flex flex-col gap-5 bg-[#101827]/70 border border-white/10 p-5 sm:p-6">
+                {/* Pointer-Responsive Preview Plate with Clip-Path Image Transition */}
+                <aside
+                  style={{
+                    transform: reducedMotion
+                      ? 'none'
+                      : `translate3d(${cursorTilt.x.toFixed(1)}px, ${cursorTilt.y.toFixed(1)}px, 0)`,
+                    transition: 'transform 280ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  }}
+                  className="lg:col-span-5 flex flex-col gap-5 bg-[#101827]/75 border border-white/15 p-5 sm:p-6"
+                >
                   <div className="flex items-center justify-between text-xs font-mono-tech text-[#C5CAD6]">
-                    <span>Chapter {activePreview.index}</span>
+                    <span className="text-[#367BFF]">Exhibit {activePreview.index}</span>
                     <span>{activePreview.japaneseLabel}</span>
                   </div>
 
                   {activePreview.previewImage && (
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#08090D] border border-white/10">
-                      <img
-                        src={activePreview.previewImage}
-                        alt={`${activePreview.label} visual preview`}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover"
-                      />
+                      <AnimatePresence mode="wait">
+                        <motion.img
+                          key={activePreview.id}
+                          src={activePreview.previewImage}
+                          alt={`${activePreview.label} visual preview`}
+                          referrerPolicy="no-referrer"
+                          initial={
+                            reducedMotion ? { opacity: 1 } : { clipPath: 'inset(0 100% 0 0)', scale: 1.06 }
+                          }
+                          animate={{ clipPath: 'inset(0 0% 0 0)', scale: 1 }}
+                          exit={
+                            reducedMotion ? { opacity: 0 } : { clipPath: 'inset(0 0 0 100%)' }
+                          }
+                          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+                          className="h-full w-full object-cover"
+                        />
+                      </AnimatePresence>
                     </div>
                   )}
 

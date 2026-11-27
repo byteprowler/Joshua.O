@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { BRAND_ASSETS, PROFILE_INFO } from '../data/portfolioData';
+import { FragmentedIdentity } from './FragmentedIdentity';
 
-export function IdentitySection() {
+interface IdentitySectionProps {
+  reducedMotion: boolean;
+}
+
+export function IdentitySection({ reducedMotion }: IdentitySectionProps) {
   const [plateView, setPlateView] = useState<'katakana' | 'archive'>('katakana');
 
   return (
@@ -38,9 +43,11 @@ export function IdentitySection() {
           </div>
         </div>
 
-        {/* Asymmetric Editorial Monograph Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
-          {/* Narrative Columns */}
+        {/* Signature Interaction 01: Interactive Fragmented BYTEPROWLER Wordmark */}
+        <FragmentedIdentity reducedMotion={reducedMotion} />
+
+        {/* Asymmetric Editorial Monograph Grid (All information remains directly accessible) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start pt-4">
           <div className="lg:col-span-7 space-y-8">
             <p className="text-lg sm:text-2xl font-medium text-[#F0F2F8] leading-snug">
               BYTEPROWLER is the independent web engineering practice of{' '}
@@ -61,7 +68,6 @@ export function IdentitySection() {
               </p>
             </div>
 
-            {/* Verified Practice Facts Ledger */}
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-t border-white/10 pt-8">
               <div className="space-y-1">
                 <dt className="font-mono-tech text-xs text-[#C5CAD6]/70">Practice</dt>
@@ -78,7 +84,6 @@ export function IdentitySection() {
             </dl>
           </div>
 
-          {/* Interactive Identity Specimen Plate */}
           <div className="lg:col-span-5 bg-[#101827]/70 border border-white/10 p-5 sm:p-6 space-y-5">
             <div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
               <span className="font-mono-tech text-xs text-[#C5CAD6]">Visual Specimen</span>
@@ -134,8 +139,8 @@ export function IdentitySection() {
 
             <p className="text-xs text-[#C5CAD6]/85 leading-relaxed">
               {plateView === 'katakana'
-                ? 'Original chromatic katakana identity (バイトプロウラー) informing V3’s restrained optical glitch accents.'
-                : 'Archive snapshot from byteprowler.vercel.app documenting the evolution toward V3’s editorial exhibition structure.'}
+                ? 'Original chromatic katakana identity (バイトプロウラー) informing V3’s optical glitch accents.'
+                : 'Archive snapshot from byteprowler.vercel.app documenting the evolution toward V3’s interactive exhibition.'}
             </p>
           </div>
         </div>

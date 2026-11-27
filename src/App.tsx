@@ -8,6 +8,7 @@ import { ExperimentsSection } from './components/ExperimentsSection';
 import { HeroSection } from './components/HeroSection';
 import { IdentitySection } from './components/IdentitySection';
 import { OpeningSequence } from './components/OpeningSequence';
+import { RealityShiftSection } from './components/RealityShiftSection';
 import { SelectedWorkSection } from './components/SelectedWorkSection';
 import { PROJECTS } from './data/portfolioData';
 import { useReducedMotionPreference } from './hooks/useReducedMotionPreference';
@@ -38,7 +39,6 @@ export default function App() {
   const [secretSignalActive, setSecretSignalActive] = useState<boolean>(false);
   const [forceReplayKey, setForceReplayKey] = useState<number>(0);
 
-  // Sync active section indicator on native scroll
   useEffect(() => {
     const observers: IntersectionObserver[] = [];
 
@@ -66,7 +66,6 @@ export default function App() {
     };
   }, []);
 
-  // Keep URL hash synced with open case study
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash;
@@ -120,7 +119,6 @@ export default function App() {
           onToggleSecretSignal={() => setSecretSignalActive((prev) => !prev)}
         />
 
-        {/* Secret Chromatic Signal Banner (only visible when discovered) */}
         {secretSignalActive && (
           <div
             role="status"
@@ -154,7 +152,9 @@ export default function App() {
             onSelectProject={openCaseStudy}
           />
 
-          <IdentitySection />
+          <IdentitySection reducedMotion={reducedMotion} />
+
+          <RealityShiftSection reducedMotion={reducedMotion} />
 
           <CapabilitiesSection />
 

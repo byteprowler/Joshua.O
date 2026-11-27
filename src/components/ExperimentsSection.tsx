@@ -1,31 +1,64 @@
 import { useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { Plus, RotateCcw } from 'lucide-react';
 import { PROFILE_INFO } from '../data/portfolioData';
 
 interface ExperimentsSectionProps {
   reducedMotion: boolean;
 }
 
+interface PhysicsToken {
+  id: number;
+  glyph: string;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  color: string;
+}
+
+const TOKEN_GLYPHS = ['B', 'Y', 'T', 'E', 'O', 'バ', 'イ', 'ト', '[ ]'];
+const TOKEN_COLORS = ['#367BFF', '#F0F2F8', '#7547D8', '#C5CAD6'];
+
+function createInitialTokens(width: number, height: number): PhysicsToken[] {
+  const safeW = Math.max(width, 320);
+  const safeH = Math.max(height, 220);
+  return TOKEN_GLYPHS.slice(0, 7).map((glyph, idx) => ({
+    id: idx + 1,
+    glyph,
+    x: 60 + ((idx * 68) % (safeW - 120)),
+    y: 45 + (idx % 3) * 44,
+    vx: (idx % 2 === 0 ? 1 : -1) * (1.2 + idx * 0.25),
+    vy: 0.4 * idx,
+    radius: 22,
+    color: TOKEN_COLORS[idx % TOKEN_COLORS.length],
+  }));
+}
+
 export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
-  // Experiment 01: Interactive Chromatic Vector Lattice Canvas
+  // Experiment 01: 2D Physics Glyph Collider Canvas
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const tokensRef = useRef<PhysicsToken[]>(createInitialTokens(520, 320));
   const pointerRef = useRef<{ x: number; y: number; active: boolean }>({
-    x: 0.5,
-    y: 0.5,
+    x: 260,
+    y: 160,
     active: false,
   });
-  const rippleRef = useRef<{ x: number; y: number; radius: number; strength: number } | null>(null);
-  const [latticeTension, setLatticeTension] = useState<number>(42);
+  const nextIdRef = useRef<number>(100);
+
+  const [gravityOn, setGravityOn] = useState<boolean>(true);
+  const [tokenCount, setTokenCount] = useState<number>(7);
   const [isVisible, setIsVisible] = useState<boolean>(true);
 
-  // Experiment 02: Kinetic Type Workbench
+  // Experiment 02: Kinetic Type & Optical Slit Lab
   const [sampleText, setSampleText] = useState<string>(PROFILE_INFO.alias);
   const [tracking, setTracking] = useState<number>(0.12);
   const [chromaticSplit, setChromaticSplit] = useState<number>(3);
   const [opticalSlant, setOpticalSlant] = useState<number>(0);
+  const [slitClip, setSlitClip] = useState<number>(0);
 
-  // Suspend Canvas rAF when off-screen
+  // Suspend off-screen Canvas rAF automatically
   useEffect(() => {
     const el = canvasWrapRef.current;
     if (!el) return;
@@ -58,96 +91,162 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
     resize();
     window.addEventListener('resize', resize);
 
-    const drawFrame = () => {
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
+    const stepAndDraw = () => {
+      const width = canvas.clientWidth || 520;
+      const height = canvas.clientHeight || 320;
+      const tokens = tokensRef.current;
+
       ctx.clearRect(0, 0, width, height);
 
-      const cols = 16;
-      const rows = 9;
-      const cellW = width / (cols + 1);
-      const cellH = height / (rows + 1);
+      // Subtle calibration background lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+      ctx.lineWidth = 1;
+      for (let x = 40; x < width; x += 40) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
 
-      const px = pointerRef.current.x * width;
-      const py = pointerRef.current.y * height;
+      if (!reducedMotion) {
+        // Physics integration + elastic collisions
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (gravityOn) {
+            t.vy += 0.28;
+          }
 
-      if (rippleRef.current) {
-        rippleRef.current.radius += 6;
-        rippleRef.current.strength *= 0.94;
-        if (rippleRef.current.strength < 0.03) {
-          rippleRef.current = null;
+          // Pointer repulsion
+          if (pointerRef.current.active) {
+            const dx = t.x - pointerRef.current.x;
+            const dy = t.y - pointerRef.current.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            if (dist < 110) {
+              const force = ((110 - dist) / 110) * 1.45;
+              t.vx += (dx / dist) * force;
+              t.vy += (dy / dist) * force;
+            }
+          }
+
+          t.vx *= 0.992;
+          t.vy *= 0.992;
+          t.x += t.vx;
+          t.y += t.vy;
+
+          // Wall collisions
+          if (t.x - t.radius < 0) {
+            t.x = t.radius;
+            t.vx = Math.abs(t.vx) * 0.84;
+          } else if (t.x + t.radius > width) {
+            t.x = width - t.radius;
+            t.vx = -Math.abs(t.vx) * 0.84;
+          }
+
+          if (t.y - t.radius < 0) {
+            t.y = t.radius;
+            t.vy = Math.abs(t.vy) * 0.84;
+          } else if (t.y + t.radius > height) {
+            t.y = height - t.radius;
+            t.vy = -Math.abs(t.vy) * 0.78;
+            t.vx *= 0.96;
+          }
+        }
+
+        // Pairwise elastic circle collisions
+        for (let i = 0; i < tokens.length; i++) {
+          for (let j = i + 1; j < tokens.length; j++) {
+            const a = tokens[i];
+            const b = tokens[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy) || 0.01;
+            const minDist = a.radius + b.radius;
+            if (dist < minDist) {
+              const overlap = (minDist - dist) * 0.5;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const dvx = a.vx - b.vx;
+              const dvy = a.vy - b.vy;
+              const impulse = dvx * nx + dvy * ny;
+              if (impulse > 0) {
+                a.vx -= impulse * nx * 0.88;
+                a.vy -= impulse * ny * 0.88;
+                b.vx += impulse * nx * 0.88;
+                b.vy += impulse * ny * 0.88;
+              }
+            }
+          }
         }
       }
 
-      for (let r = 1; r <= rows; r++) {
-        for (let c = 1; c <= cols; c++) {
-          const baseX = c * cellW;
-          const baseY = r * cellH;
-          const dx = px - baseX;
-          const dy = py - baseY;
-          const dist = Math.hypot(dx, dy) || 1;
-          const influence = Math.max(0, 1 - dist / (180 + latticeTension * 2.2));
-          const angle = Math.atan2(dy, dx);
+      // Render glyph tokens
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 16px "Bricolage Grotesque", sans-serif';
 
-          let rippleOffset = 0;
-          if (rippleRef.current) {
-            const rDist = Math.hypot(rippleRef.current.x - baseX, rippleRef.current.y - baseY);
-            const band = Math.exp(-Math.pow((rDist - rippleRef.current.radius) / 38, 2));
-            rippleOffset = band * rippleRef.current.strength * 18;
-          }
+      for (const t of tokens) {
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#101827';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = t.color;
+        ctx.stroke();
 
-          const len = 10 + influence * 14 + rippleOffset * 0.4;
-          const endX = baseX + Math.cos(angle) * len;
-          const endY = baseY + Math.sin(angle) * len;
-
-          // Subtle chromatic split when pointer is close
-          if (influence > 0.25 && !reducedMotion) {
-            ctx.strokeStyle = `rgba(54, 123, 255, ${0.45 + influence * 0.5})`;
-            ctx.lineWidth = 1.6;
-            ctx.beginPath();
-            ctx.moveTo(baseX - 1.5, baseY);
-            ctx.lineTo(endX - 1.5, endY);
-            ctx.stroke();
-
-            ctx.strokeStyle = `rgba(117, 71, 216, ${0.4 + influence * 0.45})`;
-            ctx.beginPath();
-            ctx.moveTo(baseX + 1.5, baseY);
-            ctx.lineTo(endX + 1.5, endY);
-            ctx.stroke();
-          }
-
-          ctx.strokeStyle =
-            influence > 0.2
-              ? `rgba(240, 242, 248, ${0.35 + influence * 0.65})`
-              : 'rgba(197, 202, 214, 0.26)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(baseX, baseY);
-          ctx.lineTo(endX, endY);
-          ctx.stroke();
-        }
+        ctx.fillStyle = t.color;
+        ctx.fillText(t.glyph, t.x, t.y + 1);
       }
 
       if (!reducedMotion && isVisible) {
-        animId = window.requestAnimationFrame(drawFrame);
+        animId = window.requestAnimationFrame(stepAndDraw);
       }
     };
 
-    drawFrame();
+    stepAndDraw();
 
     return () => {
       window.removeEventListener('resize', resize);
       if (animId) window.cancelAnimationFrame(animId);
     };
-  }, [latticeTension, reducedMotion, isVisible]);
+  }, [gravityOn, reducedMotion, isVisible, tokenCount]);
 
-  const triggerRipple = (clientX?: number, clientY?: number) => {
+  const spawnToken = (clientX?: number, clientY?: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX !== undefined ? clientX - rect.left : rect.width / 2;
-    const y = clientY !== undefined ? clientY - rect.top : rect.height / 2;
-    rippleRef.current = { x, y, radius: 4, strength: 1.4 };
+    const width = canvas?.clientWidth || 520;
+    const rect = canvas?.getBoundingClientRect();
+    const x =
+      clientX !== undefined && rect ? clientX - rect.left : 60 + Math.random() * (width - 120);
+    const y = clientY !== undefined && rect ? clientY - rect.top : 45;
+    const idx = nextIdRef.current++;
+
+    const nextTokens = [
+      ...tokensRef.current.slice(-17),
+      {
+        id: idx,
+        glyph: TOKEN_GLYPHS[idx % TOKEN_GLYPHS.length],
+        x,
+        y,
+        vx: (Math.random() - 0.5) * 6,
+        vy: -2.5,
+        radius: 22,
+        color: TOKEN_COLORS[idx % TOKEN_COLORS.length],
+      },
+    ];
+    tokensRef.current = nextTokens;
+    setTokenCount(nextTokens.length);
+  };
+
+  const resetPhysics = () => {
+    const canvas = canvasRef.current;
+    const width = canvas?.clientWidth || 520;
+    const height = canvas?.clientHeight || 320;
+    tokensRef.current = createInitialTokens(width, height);
+    setTokenCount(tokensRef.current.length);
   };
 
   return (
@@ -175,80 +274,90 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
           </div>
 
           <p className="lg:col-span-5 text-sm sm:text-base text-[#C5CAD6] leading-relaxed">
-            Two live browser instruments demonstrating vector geometry and real-time typographic
-            modulation.
+            Real-time 2D glyph collision physics and kinetic optical typography modulators built
+            directly in browser Canvas and CSS.
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
-          {/* Experiment 01: Chromatic Vector Field */}
+          {/* Experiment 01: 2D Physics Glyph Collider */}
           <article
             ref={canvasWrapRef}
             className="lg:col-span-6 bg-[#08090D] border border-white/10 p-6 sm:p-8 flex flex-col justify-between gap-6"
           >
-            <div className="flex items-start justify-between gap-4">
+            <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="space-y-1">
                 <span className="font-mono-tech text-xs text-[#367BFF]">Experiment 01</span>
                 <h3 className="font-display text-2xl font-bold text-[#F0F2F8]">
-                  Chromatic Vector Field
+                  2D Glyph Physics Sandbox
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => triggerRipple()}
-                className="min-h-[40px] px-3.5 py-2 border border-white/15 hover:border-[#367BFF] text-xs font-mono-tech text-[#F0F2F8] transition-colors cursor-pointer"
-              >
-                Emit Ripple
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => spawnToken()}
+                  className="inline-flex items-center gap-1.5 min-h-[38px] bg-[#367BFF] hover:bg-[#2A66DB] px-3 py-1.5 text-xs font-mono-tech text-[#F0F2F8] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Spawn</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGravityOn((g) => !g)}
+                  aria-pressed={gravityOn}
+                  className="min-h-[38px] border border-white/15 hover:border-white/40 px-3 py-1.5 text-xs font-mono-tech text-[#C5CAD6] hover:text-[#F0F2F8] transition-colors cursor-pointer"
+                >
+                  Gravity: {gravityOn ? 'On' : 'Zero-G'}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetPhysics}
+                  aria-label="Reset glyph physics sandbox"
+                  className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center border border-white/15 hover:border-white/40 text-[#C5CAD6] hover:text-[#F0F2F8] transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            <div className="relative aspect-[16/10] w-full border border-white/10 bg-[#08090D] overflow-hidden">
+            <div className="relative aspect-[16/10] w-full border border-white/10 bg-[#050609] overflow-hidden">
               <canvas
                 ref={canvasRef}
                 onPointerMove={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   pointerRef.current = {
-                    x: (e.clientX - rect.left) / rect.width,
-                    y: (e.clientY - rect.top) / rect.height,
+                    x: e.clientX - rect.left,
+                    y: e.clientY - rect.top,
                     active: true,
                   };
                 }}
                 onPointerLeave={() => {
                   pointerRef.current.active = false;
                 }}
-                onClick={(e) => triggerRipple(e.clientX, e.clientY)}
+                onClick={(e) => spawnToken(e.clientX, e.clientY)}
                 className="h-full w-full cursor-crosshair block"
-                aria-label="Interactive chromatic vector lattice canvas. Click to emit a wave ripple."
+                aria-label="Interactive 2D physics sandbox. Move pointer to repel glyph tokens or click to spawn new glyphs."
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10">
-              <label className="flex items-center gap-3 text-xs font-mono-tech text-[#C5CAD6] flex-1 min-w-[200px]">
-                <span>Field Radius</span>
-                <input
-                  type="range"
-                  min={10}
-                  max={100}
-                  value={latticeTension}
-                  onChange={(e) => setLatticeTension(Number(e.target.value))}
-                  className="flex-1 accent-[#367BFF] cursor-pointer"
-                />
-                <span className="tabular-nums w-8 text-right text-[#F0F2F8]">{latticeTension}</span>
-              </label>
-
-              <p className="text-xs text-[#C5CAD6]/75">
-                {reducedMotion ? 'Static render (Reduced Motion active)' : 'Move pointer or click canvas'}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-white/10 text-xs font-mono-tech text-[#C5CAD6]/80">
+              <span>Active Bodies: {tokenCount}</span>
+              <span>
+                {reducedMotion
+                  ? 'Static snapshot (Reduced Motion)'
+                  : 'Click canvas to spawn · Move pointer to scatter'}
+              </span>
             </div>
           </article>
 
-          {/* Experiment 02: Kinetic Type Workbench */}
+          {/* Experiment 02: Kinetic Type & Slit Mask Workbench */}
           <article className="lg:col-span-6 bg-[#08090D] border border-white/10 p-6 sm:p-8 flex flex-col justify-between gap-6">
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1">
                 <span className="font-mono-tech text-xs text-[#7547D8]">Experiment 02</span>
                 <h3 className="font-display text-2xl font-bold text-[#F0F2F8]">
-                  Kinetic Type Workbench
+                  Kinetic Type &amp; Mask Lab
                 </h3>
               </div>
               <button
@@ -258,16 +367,17 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
                   setTracking(0.12);
                   setChromaticSplit(3);
                   setOpticalSlant(0);
+                  setSlitClip(0);
                 }}
                 aria-label="Reset typography parameters"
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 border border-white/15 hover:border-white/40 text-xs font-mono-tech text-[#C5CAD6] hover:text-[#F0F2F8] transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[38px] px-3 py-1.5 border border-white/15 hover:border-white/40 text-xs font-mono-tech text-[#C5CAD6] hover:text-[#F0F2F8] transition-colors cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Reset</span>
               </button>
             </div>
 
-            {/* Live Typographic Stage */}
+            {/* Live Masked Typographic Stage */}
             <div className="relative aspect-[16/10] w-full border border-white/10 bg-[#050609] flex items-center justify-center p-6 overflow-hidden">
               <span
                 aria-hidden="true"
@@ -283,9 +393,10 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
                 style={{
                   letterSpacing: `${tracking}em`,
                   transform: `skewX(${opticalSlant}deg)`,
+                  clipPath: `inset(${slitClip}% 0 ${slitClip}% 0)`,
                   textShadow:
                     chromaticSplit > 0
-                      ? `${-chromaticSplit}px 0 rgba(54,123,255,0.8), ${chromaticSplit}px 0 rgba(225,29,72,0.75)`
+                      ? `${-chromaticSplit}px 0 rgba(54,123,255,0.85), ${chromaticSplit}px 0 rgba(225,29,72,0.8)`
                       : 'none',
                 }}
               >
@@ -293,7 +404,6 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
               </p>
             </div>
 
-            {/* Real-Time Typographic Controls */}
             <div className="space-y-4 pt-2 border-t border-white/10">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1 text-xs font-mono-tech text-[#C5CAD6]">
@@ -326,11 +436,11 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-mono-tech text-[#C5CAD6]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono-tech text-[#C5CAD6]">
                 <label className="space-y-1">
                   <span className="flex justify-between">
-                    <span>Tracking</span>
-                    <span className="tabular-nums text-[#F0F2F8]">{tracking.toFixed(2)}em</span>
+                    <span>Track</span>
+                    <span className="tabular-nums text-[#F0F2F8]">{tracking.toFixed(2)}</span>
                   </span>
                   <input
                     type="range"
@@ -345,7 +455,7 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
 
                 <label className="space-y-1">
                   <span className="flex justify-between">
-                    <span>Chromatic</span>
+                    <span>Split</span>
                     <span className="tabular-nums text-[#F0F2F8]">{chromaticSplit}px</span>
                   </span>
                   <input
@@ -372,6 +482,22 @@ export function ExperimentsSection({ reducedMotion }: ExperimentsSectionProps) {
                     value={opticalSlant}
                     onChange={(e) => setOpticalSlant(Number(e.target.value))}
                     className="w-full accent-[#367BFF] cursor-pointer"
+                  />
+                </label>
+
+                <label className="space-y-1">
+                  <span className="flex justify-between">
+                    <span>Slit</span>
+                    <span className="tabular-nums text-[#F0F2F8]">{slitClip}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={36}
+                    step={1}
+                    value={slitClip}
+                    onChange={(e) => setSlitClip(Number(e.target.value))}
+                    className="w-full accent-[#7547D8] cursor-pointer"
                   />
                 </label>
               </div>
